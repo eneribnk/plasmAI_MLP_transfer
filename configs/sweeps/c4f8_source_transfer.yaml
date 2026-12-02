@@ -1,0 +1,13 @@
+﻿name: "c4f8_source_transfer"
+description: "Transfer learning benchmarks with C4F8 as Source Gas -> Ar and O2"
+
+pairs:
+  - source: "C4F8"
+    target: "Ar"
+  - source: "C4F8"
+    target: "O2"
+
+strategies: ["S1", "S2", "S3"]
+budgets: ["full"]
+seeds: [0, 1, 2]
+norm_mode: "target"

@@ -1,0 +1,13 @@
+batch_size: 32
+budget_tag: '400'
+effective_lr: 0.00294
+git_commit: a4babc049f3f85fdf45741a8093bdb625ba57329
+n_samples: 400
+norm_mode: target
+seed: 0
+source: O2
+strategy: S3
+target: Ar
+test_samples: 226
+train_samples: 320
+val_samples: 80

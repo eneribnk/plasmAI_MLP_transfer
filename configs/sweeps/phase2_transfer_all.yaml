@@ -1,0 +1,21 @@
+﻿# Phase 2: Full Cross-Gas Transfer Learning Benchmarks
+# Covers Pair P1 (Ar <-> O2) and Pair P2 (Ar/O2 -> C4F8)
+name: "phase2_transfer_all"
+description: "Cross-gas transfer across all 4 key pairs: Ar->O2, O2->Ar, Ar->C4F8, O2->C4F8"
+
+pairs:
+  # Pair P1: Etch -> Etch (2 inputs <-> 2 inputs, 10 rates <-> 10 rates)
+  - source: "Ar"
+    target: "O2"
+  - source: "O2"
+    target: "Ar"
+  # Pair P2: Etch -> Deposition (Ar/O2 -> C4F8)
+  - source: "Ar"
+    target: "C4F8"
+  - source: "O2"
+    target: "C4F8"
+
+strategies: ["S1", "S2", "S3"]
+budgets: [25, 50, 100, 200, 400, 800, "full"]
+seeds: [0, 1, 2]
+norm_mode: "target"

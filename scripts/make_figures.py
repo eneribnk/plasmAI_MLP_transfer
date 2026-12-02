@@ -15,20 +15,72 @@ if SRC_DIR not in sys.path:
 
 from plasmai_tl.data import load_dataset_registry, load_raw_dataset
 
-COLOR_MAP = {
-    "S0": "#475569",  # Slate (Scratch)
-    "S1": "#2563eb",  # Blue (Full Fine-Tune)
-    "S2": "#059669",  # Green (Feature Extraction)
-    "S3": "#d97706",  # Amber (Gradual Unfreezing)
-    "S4": "#7c3aed"   # Purple (Geometry Layer)
-}
-
-STRATEGY_LABELS = {
-    "S0": "S0: Scratch Baseline",
-    "S1": "S1: Full Fine-Tuning",
-    "S2": "S2: Feature Extraction",
-    "S3": "S3: Gradual Unfreezing",
-    "S4": "S4: Geometry Layer"
+# Granular, distinct styling per (strategy, source) pair
+CURVE_STYLES = {
+    # S0: Scratch Baseline
+    ("S0", "None"): {
+        "color": "#0f172a",       # Slate Black
+        "linestyle": "-",
+        "marker": "o",
+        "label": "S0: Scratch Baseline"
+    },
+    # Transfer from Ar
+    ("S1", "Ar"): {
+        "color": "#2563eb",       # Royal Blue
+        "linestyle": "-",
+        "marker": "s",
+        "label": "S1: Full FT (Ar → {tgt})"
+    },
+    ("S2", "Ar"): {
+        "color": "#0284c7",       # Sky Blue
+        "linestyle": "--",
+        "marker": "^",
+        "label": "S2: Frozen (Ar → {tgt})"
+    },
+    ("S3", "Ar"): {
+        "color": "#0d9488",       # Dark Teal
+        "linestyle": ":",
+        "marker": "D",
+        "label": "S3: Gradual Unfreeze (Ar → {tgt})"
+    },
+    # Transfer from O2
+    ("S1", "O2"): {
+        "color": "#dc2626",       # Crimson Red
+        "linestyle": "-",
+        "marker": "s",
+        "label": "S1: Full FT (O2 → {tgt})"
+    },
+    ("S2", "O2"): {
+        "color": "#ea580c",       # Vivid Orange
+        "linestyle": "--",
+        "marker": "v",
+        "label": "S2: Frozen (O2 → {tgt})"
+    },
+    ("S3", "O2"): {
+        "color": "#b45309",       # Warm Amber
+        "linestyle": ":",
+        "marker": "p",
+        "label": "S3: Gradual Unfreeze (O2 → {tgt})"
+    },
+    # Transfer from C4F8
+    ("S1", "C4F8"): {
+        "color": "#7c3aed",       # Purple
+        "linestyle": "-",
+        "marker": "s",
+        "label": "S1: Full FT (C4F8 → {tgt})"
+    },
+    ("S2", "C4F8"): {
+        "color": "#9333ea",
+        "linestyle": "--",
+        "marker": "^",
+        "label": "S2: Frozen (C4F8 → {tgt})"
+    },
+    ("S3", "C4F8"): {
+        "color": "#c026d3",
+        "linestyle": ":",
+        "marker": "D",
+        "label": "S3: Gradual Unfreeze (C4F8 → {tgt})"
+    }
 }
 
 
@@ -85,14 +137,16 @@ def plot_dataset_overview_F1(out_dir):
     plt.suptitle("Figure F1: Multi-Gas COBRA Surrogates Dataset Overview", fontsize=13, fontweight="bold", y=1.02)
     plt.tight_layout()
     out_path = os.path.join(out_dir, "fig_F1_datasets_overview.png")
-    plt.savefig(out_path, dpi=300, bbox_inches="tight")
+    tmp_path = out_path + ".tmp.png"
+    plt.savefig(tmp_path, dpi=300, bbox_inches="tight")
+    os.replace(tmp_path, out_path)
     plt.close()
     print(f"Generated Figure F1: {out_path}")
 
 
 def plot_phase0_parity_and_residuals(out_dir):
     """
-    Figure F6 (Section 10): Parity plots (PBM vs NN Predicted) on unseen test set for Phase 0 models.
+    Figure F6 (Section 10): Parity plots (PBM vs NN Predicted) on unseen test set.
     """
     gases = ["Ar", "O2", "C4F8"]
     colors = {"Ar": "#2563eb", "O2": "#dc2626", "C4F8": "#059669"}
@@ -123,17 +177,21 @@ def plot_phase0_parity_and_residuals(out_dir):
 
     plt.suptitle("Figure F6: Parity Plots (PBM Physics-Based vs NN Predictions)", fontsize=13, fontweight="bold", y=1.02)
     plt.tight_layout()
-    out_path = os.path.join(out_dir, "fig_F6_phase0_parity_plots.png")
-    plt.savefig(out_path, dpi=300, bbox_inches="tight")
+    out_path = os.path.join(out_dir, "fig_F6_parity_plots.png")
+    tmp_path = out_path + ".tmp.png"
+    plt.savefig(tmp_path, dpi=300, bbox_inches="tight")
+    os.replace(tmp_path, out_path)
     plt.close()
     print(f"Generated Figure F6: {out_path}")
 
 
-def plot_gradient_norms_F13(out_dir):
+def plot_gradient_norms_F13(out_dir, ma_window=20):
     """
-    Figure F13 (Section 11.3): Layer Gradient Norms vs Epoch dynamics during training.
+    Figure F13 (Section 11.3): Layer Gradient Norms vs Epoch dynamics during transfer learning,
+    smoothed with a simple centered moving average for visual clarity.
+    Explicitly tracks: Source = Ar -> Target = O2 | Strategy = S1 (Full Fine-Tuning) | Budget = Full | Seed = 0.
     """
-    grad_file = os.path.join(PROJECT_ROOT, "results", "runs", "C4F8", "Ar", "S1", "Nfull", "seed0", "grad_norms.csv")
+    grad_file = os.path.join(PROJECT_ROOT, "results", "runs", "O2", "Ar", "S1", "Nfull", "seed0", "grad_norms.csv")
     if not os.path.exists(grad_file):
         candidates = glob.glob(os.path.join(PROJECT_ROOT, "results", "runs", "*", "*", "*", "*", "*", "grad_norms.csv"))
         grad_file = candidates[0] if candidates else None
@@ -142,30 +200,58 @@ def plot_gradient_norms_F13(out_dir):
         return
 
     df_grad = pd.read_csv(grad_file, sep="\t")
-    fig, ax = plt.subplots(figsize=(9, 5.5))
+    fig, ax = plt.subplots(figsize=(10.5, 5.8))
+
+    # Meaningful human-readable layer mapping
+    LAYER_META = {
+        "layers.0.weight": ("Hidden 1 (4→20) Weights", "#2563eb", "-", 2.2),
+        "layers.0.bias":   ("Hidden 1 (4→20) Biases", "#60a5fa", "--", 1.7),
+        "layers.1.weight": ("Hidden 2 (20→20) Weights", "#059669", "-", 2.2),
+        "layers.1.bias":   ("Hidden 2 (20→20) Biases", "#34d399", "--", 1.7),
+        "layers.2.weight": ("Hidden 3 (20→20) Weights", "#d97706", "-", 2.2),
+        "layers.2.bias":   ("Hidden 3 (20→20) Biases", "#fbbf24", "--", 1.7),
+        "out.weight":      ("Output (20→10) Weights", "#dc2626", "-", 2.4),
+        "out.bias":        ("Output (20→10) Biases", "#f87171", "--", 1.7)
+    }
 
     layer_cols = [c for c in df_grad.columns if c != "epoch"]
     for col in layer_cols:
-        short_name = col.replace(".weight", " (W)").replace(".bias", " (B)")
-        ax.plot(df_grad["epoch"], df_grad[col], label=short_name, linewidth=1.8)
+        y_smooth = df_grad[col].rolling(window=ma_window, center=True, min_periods=1).mean()
+        meta = LAYER_META.get(col)
+        if meta:
+            lbl, col_code, ls, lw = meta
+            ax.plot(df_grad["epoch"], y_smooth, label=lbl, color=col_code, linestyle=ls, linewidth=lw)
+        else:
+            short_lbl = col.replace(".weight", " (W)").replace(".bias", " (B)")
+            ax.plot(df_grad["epoch"], y_smooth, label=short_lbl, linewidth=1.8)
 
-    ax.set_xlabel("Epoch", fontsize=11)
-    ax.set_ylabel(r"$L_2$ Gradient Norm $\|\nabla_\theta \mathcal{L}\|_2$", fontsize=11)
+    ax.set_xlabel("Training Epoch", fontsize=11, fontweight="bold")
+    ax.set_ylabel(r"$L_2$ Gradient Norm $\|\nabla_\theta \mathcal{L}\|_2$ " + f"({ma_window}-Epoch MA)", fontsize=11, fontweight="bold")
     ax.set_yscale("log")
-    ax.set_title("Figure F13: Layer Gradient Dynamics During Transfer Learning", fontsize=12, fontweight="bold")
-    ax.grid(True, linestyle="--", alpha=0.5)
-    ax.legend(fontsize=8, loc="upper right")
+
+    # Detailed informative title and metadata
+    title_text = (
+        f"Figure F13: Layer Gradient Dynamics During Transfer Learning ({ma_window}-Epoch Moving Average)\n"
+        r"Experiment: Source = Ar $\rightarrow$ Target = $O_2$ | Strategy = S1 (Full Fine-Tuning) | Budget = Full ($N=1388$) | Seed = 0"
+    )
+    ax.set_title(title_text, fontsize=11.5, fontweight="bold", pad=10)
+    ax.grid(True, which="major", linestyle="--", alpha=0.5)
+    ax.grid(True, which="minor", linestyle=":", alpha=0.25)
+    ax.legend(fontsize=8.5, loc="center left", bbox_to_anchor=(1.01, 0.5), framealpha=0.95)
 
     plt.tight_layout()
-    out_path = os.path.join(out_dir, "fig_F13_phase0_grad_norms.png")
-    plt.savefig(out_path, dpi=300, bbox_inches="tight")
+    out_path = os.path.join(out_dir, "fig_F13_grad_norms.png")
+    tmp_path = out_path + ".tmp.png"
+    plt.savefig(tmp_path, dpi=300, bbox_inches="tight")
+    os.replace(tmp_path, out_path)
     plt.close()
-    print(f"Generated Figure F13: {out_path}")
+    print(f"Generated Moving Average Figure F13 (window={ma_window}): {out_path}")
 
 
 def plot_learning_curves_F2(df, out_dir):
     """
     Figure F2 (Section 10): Learning Curves vs Target Data Budget (Absolute Samples), with mean +/- 1 std bands.
+    Each condition has a unique color, linestyle, and marker to prevent overlapping confusion.
     """
     targets = df["target"].unique()
 
@@ -189,10 +275,15 @@ def plot_learning_curves_F2(df, out_dir):
             for _, row in budget_info.iterrows()
         ]
 
-        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 5.5))
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 5.8))
 
-        # Group by strategy and source (to separate S0 scratch from transfer pairs)
+        # Order pairs: S0 first, then S1, S2, S3 grouped by source
         pairs = sub_tgt[["strategy", "source"]].drop_duplicates().values
+        # Sort so S0 is first, then Ar sources, then O2 sources
+        def sort_pair_key(p):
+            st, src = p[0], p[1]
+            return (0 if st == "S0" else (1 if src == "Ar" else 2), st)
+        pairs = sorted(pairs, key=sort_pair_key)
 
         for strat, src in pairs:
             cond = (sub_tgt["strategy"] == strat) & (sub_tgt["source"] == src)
@@ -208,39 +299,45 @@ def plot_learning_curves_F2(df, out_dir):
             mape_mean = agg[("mape", "mean")]
             mape_std = agg[("mape", "std")].fillna(0)
 
-            col = COLOR_MAP.get(strat, "#000000")
-            base_label = STRATEGY_LABELS.get(strat, strat)
-            label = base_label if strat == "S0" else f"{base_label} ({src} \u2192 {tgt})"
+            # Retrieve distinct style
+            style_key = (strat, src)
+            st_cfg = CURVE_STYLES.get(style_key, {
+                "color": "#000000",
+                "linestyle": "-",
+                "marker": "o",
+                "label": f"{strat} ({src} → {tgt})"
+            })
 
-            # If single point, plot as scatter/star, else plot with line
-            if len(x_pos) == 1:
-                ax1.scatter(x_pos, r2_mean, marker="*", s=120, label=label, color=col, zorder=5)
-                ax2.scatter(x_pos, mape_mean, marker="*", s=120, label=label, color=col, zorder=5)
-            else:
-                ax1.plot(x_pos, r2_mean, marker="o", label=label, color=col, linewidth=2)
-                ax1.fill_between(x_pos, r2_mean - r2_std, r2_mean + r2_std, alpha=0.15, color=col)
+            col = st_cfg["color"]
+            ls = st_cfg["linestyle"]
+            mk = st_cfg["marker"]
+            lbl = st_cfg["label"].format(tgt=tgt)
 
-                ax2.plot(x_pos, mape_mean, marker="s", label=label, color=col, linewidth=2)
-                ax2.fill_between(x_pos, mape_mean - mape_std, mape_mean + mape_std, alpha=0.15, color=col)
+            # Plot R2 and MAPE
+            ax1.plot(x_pos, r2_mean, marker=mk, markersize=6, linestyle=ls, label=lbl, color=col, linewidth=2.0)
+            ax1.fill_between(x_pos, r2_mean - r2_std, r2_mean + r2_std, alpha=0.10, color=col)
+
+            ax2.plot(x_pos, mape_mean, marker=mk, markersize=6, linestyle=ls, label=lbl, color=col, linewidth=2.0)
+            ax2.fill_between(x_pos, mape_mean - mape_std, mape_mean + mape_std, alpha=0.10, color=col)
 
         for ax, title, ylabel in [
-            (ax1, f"Mean $R^2$ vs Budget ({tgt})", "Mean $R^2$ (Test Set)"),
-            (ax2, f"MAPE vs Budget ({tgt})", "MAPE (%)")
+            (ax1, f"Test Mean $R^2$ vs Budget ({tgt})", "Mean $R^2$ (Held-Out Test Set)"),
+            (ax2, f"MAPE (%) vs Budget ({tgt})", "MAPE (%) (Held-Out Test Set)")
         ]:
             ax.set_title(title, fontsize=12, fontweight="bold")
-            ax.set_xlabel("Target Data Budget: Absolute Sample Count (Train + Val)", fontsize=11)
-            ax.set_ylabel(ylabel, fontsize=11)
+            ax.set_xlabel("Target Data Budget: Absolute Sample Count (Train + Val)", fontsize=10.5)
+            ax.set_ylabel(ylabel, fontsize=10.5)
             ax.set_xticks(np.arange(len(budget_info)))
-            ax.set_xticklabels(x_labels, rotation=15)
+            ax.set_xticklabels(x_labels, rotation=15, fontsize=9.5)
             ax.grid(True, linestyle="--", alpha=0.5)
-            ax.legend(fontsize=9)
+            ax.legend(fontsize=8.0, loc="lower right" if "R^2" in ylabel else "upper right", framealpha=0.92)
 
-        plt.suptitle(f"Figure F2: Learning Curves on Unseen Test Set - Target {tgt}", fontsize=13, fontweight="bold", y=1.02)
+        plt.suptitle(f"Figure F2: Learning Curves on Unseen Test Set - Target: {tgt}", fontsize=13, fontweight="bold", y=1.02)
         plt.tight_layout()
         out_png = os.path.join(out_dir, f"fig_F2_learning_curves_{tgt}.png")
         plt.savefig(out_png, dpi=300, bbox_inches="tight")
         plt.close()
-        print(f"Generated Figure F2 with absolute sample counts: {out_png}")
+        print(f"Generated distinct Figure F2 for {tgt}: {out_png}")
 
 
 def main():
@@ -253,10 +350,10 @@ def main():
     # 2. Figure F6: Parity Plots (Ground Truth vs Prediction)
     plot_phase0_parity_and_residuals(fig_dir)
 
-    # 3. Figure F13: Gradient Norm Dynamics
+    # 3. Figure F13: Gradient Norm Dynamics (with explicit run info & clear legend)
     plot_gradient_norms_F13(fig_dir)
 
-    # 4. Figure F2: Learning Curves (Phase 1 Baseline & Transfer)
+    # 4. Figure F2: Learning Curves (Phase 1 Baseline & Phase 2 Transfer with distinct colors/styles)
     all_runs_file = os.path.join(PROJECT_ROOT, "results", "all_runs.csv")
     if os.path.exists(all_runs_file):
         df_all = pd.read_csv(all_runs_file, sep="\t", keep_default_na=False)

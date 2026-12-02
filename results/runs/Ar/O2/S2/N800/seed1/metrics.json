@@ -1,0 +1,33 @@
+{
+    "experiment": "Ar_O2_S2_N800_s1",
+    "mean_r2": 0.8103358149528503,
+    "overall_r2": 0.8104559779167175,
+    "mae": 33.96306610107422,
+    "rmse": 44.088077545166016,
+    "mape": 43.8406982421875,
+    "test_size": 226,
+    "per_point_r2": {
+        "Point1_EtchRate": 0.8086995482444763,
+        "Point2_EtchRate": 0.8085784912109375,
+        "Point3_EtchRate": 0.8095802068710327,
+        "Point4_EtchRate": 0.8093018531799316,
+        "Point5_EtchRate": 0.809819221496582,
+        "Point6_EtchRate": 0.8102964162826538,
+        "Point7_EtchRate": 0.8106877207756042,
+        "Point8_EtchRate": 0.8113136291503906,
+        "Point9_EtchRate": 0.8122540712356567,
+        "Point10_EtchRate": 0.8128269910812378
+    },
+    "per_point_mape": {
+        "Point1_EtchRate": 43.52787399291992,
+        "Point2_EtchRate": 43.882205963134766,
+        "Point3_EtchRate": 43.765037536621094,
+        "Point4_EtchRate": 43.9389533996582,
+        "Point5_EtchRate": 43.843170166015625,
+        "Point6_EtchRate": 43.77846908569336,
+        "Point7_EtchRate": 43.80116271972656,
+        "Point8_EtchRate": 43.88549041748047,
+        "Point9_EtchRate": 43.9776611328125,
+        "Point10_EtchRate": 44.00694274902344
+    }
+}

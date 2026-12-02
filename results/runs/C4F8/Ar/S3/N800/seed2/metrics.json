@@ -1,0 +1,33 @@
+{
+    "experiment": "C4F8_Ar_S3_N800_s2",
+    "mean_r2": 0.8597428202629089,
+    "overall_r2": 0.8597801923751831,
+    "mae": 63.191001892089844,
+    "rmse": 82.19062805175781,
+    "mape": 11.805088996887207,
+    "test_size": 225,
+    "per_point_r2": {
+        "Point1_DepositionRate": 0.8589591979980469,
+        "Point2_DepositionRate": 0.8585934638977051,
+        "Point3_DepositionRate": 0.8582426905632019,
+        "Point4_DepositionRate": 0.8585043549537659,
+        "Point5_DepositionRate": 0.8593334555625916,
+        "Point6_DepositionRate": 0.8595080971717834,
+        "Point7_DepositionRate": 0.8604117631912231,
+        "Point8_DepositionRate": 0.8611844182014465,
+        "Point9_DepositionRate": 0.8610096573829651,
+        "Point10_DepositionRate": 0.8616811037063599
+    },
+    "per_point_mape": {
+        "Point1_DepositionRate": 11.828272819519043,
+        "Point2_DepositionRate": 11.848270416259766,
+        "Point3_DepositionRate": 11.85942268371582,
+        "Point4_DepositionRate": 11.84843635559082,
+        "Point5_DepositionRate": 11.807482719421387,
+        "Point6_DepositionRate": 11.81920337677002,
+        "Point7_DepositionRate": 11.782740592956543,
+        "Point8_DepositionRate": 11.735346794128418,
+        "Point9_DepositionRate": 11.764427185058594,
+        "Point10_DepositionRate": 11.757280349731445
+    }
+}

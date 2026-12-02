@@ -1,0 +1,13 @@
+batch_size: 32
+budget_tag: full
+effective_lr: 0.000294
+git_commit: a4babc049f3f85fdf45741a8093bdb625ba57329
+n_samples: 1285
+norm_mode: target
+seed: 2
+source: C4F8
+strategy: S1
+target: Ar
+test_samples: 226
+train_samples: 1028
+val_samples: 257

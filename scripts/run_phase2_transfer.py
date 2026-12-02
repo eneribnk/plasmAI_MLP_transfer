@@ -29,8 +29,8 @@ def get_existing_completed_runs(all_runs_csv):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Phase 2: Transfer Learning across P1 pairs and strategies (S1, S2, S3).")
-    parser.add_argument("--config", type=str, default=os.path.join(PROJECT_ROOT, "configs", "sweeps", "phase2_transfer_P1.yaml"),
+    parser = argparse.ArgumentParser(description="Phase 2: Transfer Learning benchmarks across pairs and strategies.")
+    parser.add_argument("--config", type=str, default=os.path.join(PROJECT_ROOT, "configs", "sweeps", "phase2_transfer_all.yaml"),
                         help="Path to sweep config yaml")
     parser.add_argument("--epochs", type=int, default=None, help="Epoch override (defaults to config: 700)")
     args = parser.parse_args()
@@ -38,7 +38,7 @@ def main():
     with open(args.config, "r", encoding="utf-8") as f:
         sweep_cfg = yaml.safe_load(f)
 
-    pairs = sweep_cfg.get("pairs", [{"source": "Ar", "target": "O2"}, {"source": "O2", "target": "Ar"}])
+    pairs = sweep_cfg.get("pairs", [])
     strategies = sweep_cfg.get("strategies", ["S1", "S2", "S3"])
     budgets = sweep_cfg.get("budgets", [25, 50, 100, 200, 400, 800, "full"])
     seeds = sweep_cfg.get("seeds", [0, 1, 2])
@@ -63,7 +63,7 @@ def main():
     already_done = total_possible - total_runs
 
     print("=" * 80)
-    print("PHASE 2: TRANSFER LEARNING BENCHMARKS (P1: Ar <-> O2)")
+    print("PHASE 2: CROSS-GAS TRANSFER LEARNING BENCHMARKS")
     print(f"Transfer Pairs: {[(p['source'], p['target']) for p in pairs]}")
     print(f"Strategies: {strategies} (S1: Full FT, S2: Frozen Head, S3: Gradual Unfreeze)")
     print(f"Data Budgets: {budgets}")
