@@ -24,7 +24,7 @@ from plasmai_tl.models import Model
 from plasmai_tl.loss import WeightedMSE
 from plasmai_tl.train import set_seed, train_regression_model
 from plasmai_tl.evaluate import evaluate_test_predictions
-from plasmai_tl.utils import log_model_manifest, get_git_commit
+from plasmai_tl.utils import log_model_manifest, get_git_commit, save_full_checkpoint
 
 
 def main():
@@ -108,7 +108,51 @@ def main():
         exp_dir=out_dir, exp_name=f"source_{args.dataset}_seed{args.seed}"
     )
 
+    checkpoint_path = os.path.join(out_dir, "checkpoint.pth")
+    save_full_checkpoint(
+        checkpoint_path=checkpoint_path,
+        model=trained_model,
+        optimizer=optimizer,
+        scheduler=scheduler,
+        history=history,
+        model_config={
+            "class_name": trained_model.__class__.__name__,
+            "input_size": len(in_cols),
+            "output_size": len(out_cols),
+            "h1": int(arch["neurons_per_layer"]),
+            "num_layers": int(arch["layers"]),
+            "activation": arch.get("activation", "relu"),
+            "output_activation": arch.get("output_activation"),
+            "freeze_layers": [],
+            "gradual_unfreeze": False,
+        },
+        training_config={
+            "dataset": args.dataset,
+            "seed": args.seed,
+            "max_epochs": int(epochs),
+            "epochs_run": int(history["epochs_run"]),
+            "best_epoch": int(history["best_epoch"]),
+            "patience": int(tr_cfg["patience"]),
+            "lr_scratch": float(tr_cfg["lr_scratch"]),
+            "weight_decay": float(tr_cfg["weight_decay"]),
+            "l1_lambda": float(tr_cfg.get("l1_lambda", 1e-4)),
+            "lambda_smooth": float(tr_cfg.get("lambda_smooth", 1.15)),
+            "tau_smooth": float(tr_cfg.get("tau_smooth", 0.0)),
+            "batch_size": int(eff_batch),
+            "train_samples": len(train_idx),
+            "val_samples": len(val_idx),
+            "test_samples": len(test_idx),
+        },
+        stats=train_stats,
+        input_cols=in_cols,
+        output_cols=out_cols,
+        test_metrics=metrics,
+        git_commit=git_commit
+    )
+    print(f"Full checkpoint saved to {checkpoint_path}")
+
     print(f"\nFinal Test Metrics for Source {args.dataset}:")
+    print(f"  Epochs Run: {history['epochs_run']} (best: {history['best_epoch']})")
     print(f"  Mean R2   : {metrics['mean_r2']:.4f}")
     print(f"  Overall R2: {metrics['overall_r2']:.4f}")
     print(f"  MAPE      : {metrics['mape']:.2f}%")

@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sys
 import argparse
 import subprocess
@@ -65,7 +65,7 @@ def main():
     print("=" * 80)
     print("PHASE 2: CROSS-GAS TRANSFER LEARNING BENCHMARKS")
     print(f"Transfer Pairs: {[(p['source'], p['target']) for p in pairs]}")
-    print(f"Strategies: {strategies} (S1: Full FT, S2: Frozen Head, S3: Gradual Unfreeze)")
+    print(f"Strategies: {strategies}")
     print(f"Data Budgets: {budgets}")
     print(f"Seeds: {seeds}")
     print(f"Total Sweep Grid: {total_possible} runs")

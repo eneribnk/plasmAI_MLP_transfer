@@ -1,0 +1,23 @@
+# Phase 2: Single-Hidden-Layer Freeze Transfer Learning Sweep
+# Tests freezing one hidden layer at a time (last, first, middle) with lr_multiplier = 0.1.
+# Once the best S2_* strategy is identified, run the corresponding S3_* gradual unfreeze
+# (e.g., S3_last, S3_first, or S3_mid) by replacing strategies below or creating a follow-up yaml.
+name: "phase2_s2_layers"
+description: "Single-layer freeze transfer benchmarks (S2_last, S2_first, S2_mid) across P1 & P2 pairs"
+
+pairs:
+  # Pair P1: Etch <-> Etch
+  - source: "Ar"
+    target: "O2"
+  - source: "O2"
+    target: "Ar"
+  # Pair P2: Etch -> Deposition
+  - source: "Ar"
+    target: "C4F8"
+  - source: "O2"
+    target: "C4F8"
+
+strategies: ["S2_last", "S2_first", "S2_mid"]
+budgets: [25, 50, 100, 200, 400, 800, "full"]
+seeds: [0, 1, 2]
+norm_mode: "target"

@@ -26,7 +26,7 @@ from plasmai_tl.strategies import build_model_for_strategy, STRATEGIES
 from plasmai_tl.loss import WeightedMSE
 from plasmai_tl.train import set_seed, train_regression_model
 from plasmai_tl.evaluate import evaluate_test_predictions
-from plasmai_tl.utils import log_model_manifest, get_git_commit
+from plasmai_tl.utils import log_model_manifest, get_git_commit, save_full_checkpoint
 
 
 def main():
@@ -35,8 +35,8 @@ def main():
                         help="Source dataset (e.g. Ar, O2, C4F8) or 'None' for scratch S0")
     parser.add_argument("--target", type=str, required=True,
                         help="Target dataset (e.g. O2, C4F8, Ar)")
-    parser.add_argument("--strategy", type=str, required=True, choices=["S0", "S1", "S2", "S3", "S4"],
-                        help="Transfer learning strategy (S0-S4)")
+    parser.add_argument("--strategy", type=str, required=True, choices=list(STRATEGIES.keys()),
+                        help=f"Transfer learning strategy ({', '.join(STRATEGIES.keys())})")
     parser.add_argument("--n_target", type=str, default="full",
                         help="Target data budget: 25, 50, 100, 200, 400, 800, or 'full'")
     parser.add_argument("--seed", type=int, default=0,
@@ -156,7 +156,7 @@ def main():
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", patience=5, factor=0.1)
 
     gradual_unfreeze = strat_info.get("gradual_unfreeze", False)
-    unfreeze_epoch = tr_cfg.get("unfreeze_epoch", 100)
+    unfreeze_epoch = tr_cfg.get("unfreeze_epoch", 40)
     unfreeze_lr_factor = tr_cfg.get("unfreeze_lr_factor", 0.5)
 
     trained_model, history, grad_logs = train_regression_model(
@@ -168,16 +168,16 @@ def main():
     )
 
     # Output directory layout following Section 6.1
-    # results/{target}/{source}/{strategy}/N{n}/seed{s}/
+    # results/runs/{target}/{source}/{strategy}/N{n}/seed{s}/
     budget_tag = f"N{args.n_target}"
     exp_dir = os.path.join(PROJECT_ROOT, "results", "runs", args.target, source_name, args.strategy,
                            budget_tag, f"seed{args.seed}")
     os.makedirs(exp_dir, exist_ok=True)
 
-    # Save weights & config
+    # Save weights (backward-compatible state_dict)
     weights_path = os.path.join(exp_dir, "model.pth")
     torch.save(trained_model.state_dict(), weights_path)
-    
+
     # Track in models_manifest.csv (Section 9.2)
     manifest_csv = os.path.join(PROJECT_ROOT, "models_manifest.csv")
     git_commit = get_git_commit(PROJECT_ROOT)
@@ -188,6 +188,12 @@ def main():
         "source": source_name,
         "target": args.target,
         "strategy": args.strategy,
+        "strategy_name": strat_info["name"],
+        "freeze_layers": list(strat_info["freeze_layers"]),
+        "gradual_unfreeze": bool(gradual_unfreeze),
+        "unfreeze_epoch": int(unfreeze_epoch) if gradual_unfreeze else None,
+        "unfreeze_lr_factor": float(unfreeze_lr_factor) if gradual_unfreeze else None,
+        "unfrozen_at_epoch": history.get("unfrozen_at_epoch"),
         "budget_tag": args.n_target,
         "n_samples": n_budget_total,
         "train_samples": len(train_idx),
@@ -195,8 +201,18 @@ def main():
         "test_samples": len(test_idx),
         "seed": args.seed,
         "norm_mode": args.norm_mode,
-        "effective_lr": effective_lr,
-        "batch_size": eff_batch,
+        "max_epochs": int(epochs),
+        "epochs_run": int(history["epochs_run"]),
+        "best_epoch": int(history["best_epoch"]),
+        "patience": int(patience),
+        "lr_scratch": float(base_lr),
+        "lr_multiplier": float(strat_info["lr_multiplier"]),
+        "effective_lr": float(effective_lr),
+        "weight_decay": float(tr_cfg["weight_decay"]),
+        "l1_lambda": float(tr_cfg.get("l1_lambda", 1e-4)),
+        "lambda_smooth": float(tr_cfg.get("lambda_smooth", 1.15)),
+        "tau_smooth": float(tr_cfg.get("tau_smooth", 0.0)),
+        "batch_size": int(eff_batch),
         "git_commit": git_commit
     }
     with open(os.path.join(exp_dir, "config.yaml"), "w", encoding="utf-8") as f:
@@ -214,10 +230,45 @@ def main():
     )
 
     duration = time.time() - t_start
-    print(f"Run completed in {duration:.1f}s | Budget: {n_budget_total} samples (Train: {len(train_idx)}, Val: {len(val_idx)}) | "
-          f"Test Mean R2: {metrics['mean_r2']:.4f} | MAPE: {metrics['mape']:.2f}% | RMSE: {metrics['rmse']:.4f}")
 
-    # Append to master results/all_runs.csv (Tab-delimited) with absolute sample counts
+    # Save full checkpoint.pth with weights, optimizer/scheduler, epochs, history, architecture,
+    # hyperparameters, normalization stats, and test metrics
+    model_config = {
+        "class_name": trained_model.__class__.__name__,
+        "input_size": len(tgt_in_cols),
+        "output_size": len(tgt_out_cols),
+        "h1": int(arch["neurons_per_layer"]),
+        "num_layers": int(arch["layers"]),
+        "activation": arch.get("activation", "relu"),
+        "output_activation": arch.get("output_activation"),
+        "freeze_layers": list(strat_info["freeze_layers"]),
+        "gradual_unfreeze": bool(gradual_unfreeze),
+        "source_input_cols": list(src_in_cols),
+    }
+    checkpoint_path = os.path.join(exp_dir, "checkpoint.pth")
+    save_full_checkpoint(
+        checkpoint_path=checkpoint_path,
+        model=trained_model,
+        optimizer=optimizer,
+        scheduler=scheduler,
+        history=history,
+        model_config=model_config,
+        training_config=run_cfg,
+        stats=stats_to_use,
+        input_cols=tgt_in_cols,
+        output_cols=tgt_out_cols,
+        test_metrics=metrics,
+        git_commit=git_commit,
+        duration_sec=duration
+    )
+
+    print(
+        f"Run completed in {duration:.1f}s | Epochs: {history['epochs_run']} (best: {history['best_epoch']}) | "
+        f"Budget: {n_budget_total} samples (Train: {len(train_idx)}, Val: {len(val_idx)}) | "
+        f"Test Mean R2: {metrics['mean_r2']:.4f} | MAPE: {metrics['mape']:.2f}% | RMSE: {metrics['rmse']:.4f}"
+    )
+
+    # Append to master results/all_runs.csv (Tab-delimited) with safe column alignment
     csv_row = {
         "target": args.target,
         "source": source_name,
@@ -236,6 +287,7 @@ def main():
         "mae": metrics["mae"],
         "best_val_loss": history["best_val_loss"],
         "epochs_run": history["epochs_run"],
+        "best_epoch": history["best_epoch"],
         "duration_sec": duration,
         "exp_dir": exp_dir
     }
@@ -243,11 +295,15 @@ def main():
     all_runs_csv = os.path.join(PROJECT_ROOT, "results", "all_runs.csv")
     df_row = pd.DataFrame([csv_row])
     if os.path.exists(all_runs_csv):
-        df_row.to_csv(all_runs_csv, mode="a", sep="\t", header=False, index=False)
+        df_existing = pd.read_csv(all_runs_csv, sep="\t", keep_default_na=False)
+        df_combined = pd.concat([df_existing, df_row], ignore_index=True)
+        tmp_csv = all_runs_csv + ".tmp"
+        df_combined.to_csv(tmp_csv, mode="w", sep="\t", header=True, index=False)
+        os.replace(tmp_csv, all_runs_csv)
     else:
         df_row.to_csv(all_runs_csv, mode="w", sep="\t", header=True, index=False)
 
-    print(f"Logged to {all_runs_csv}")
+    print(f"Logged to {all_runs_csv} | Full checkpoint saved to {checkpoint_path}")
 
 
 if __name__ == "__main__":

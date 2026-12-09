@@ -15,15 +15,21 @@ def set_seed(seed):
 
 def train_regression_model(model, train_loader, val_loader, criterion, optimizer,
                            num_epochs, device, patience=50, scheduler=None,
-                           gradual_unfreeze=False, unfreeze_epoch=100,
+                           gradual_unfreeze=False, unfreeze_epoch=40,
                            unfreeze_lr_factor=0.5, verbose=False):
     """
-    Robust training loop resolving Bugs 1, 4, 5, 6 and logging layer gradient norms (Section 11.3).
+    Robust training loop resolving Bugs 1, 4, 5, 6, gradual-unfreeze optimizer/scheduler bugs,
+    tracking best_epoch/epochs_run, and logging layer gradient norms (Section 11.3).
     """
     model.to(device)
     best_val_loss = float("inf")
+    best_epoch = 0
     best_model_state = copy.deepcopy(model.state_dict())
     early_counter = 0
+
+    initial_lr = optimizer.param_groups[0]["lr"]
+    base_weight_decay = optimizer.param_groups[0].get("weight_decay", 0.0)
+    unfrozen_at_epoch = None
 
     train_losses = []
     val_losses = []
@@ -31,22 +37,60 @@ def train_regression_model(model, train_loader, val_loader, criterion, optimizer
     grad_logs = []
 
     for epoch in range(num_epochs):
-        # Gradual unfreezing check for Strategy S3
+        # Gradual unfreezing check for Strategy S3*
         if gradual_unfreeze and epoch == unfreeze_epoch:
+            existing_param_ids = {
+                id(p) for group in optimizer.param_groups for p in group["params"]
+            }
+
             if hasattr(model, "unfreeze_all"):
                 model.unfreeze_all()
             else:
                 for param in model.parameters():
                     param.requires_grad = True
 
+            newly_unfrozen = [
+                p for p in model.parameters()
+                if p.requires_grad and id(p) not in existing_param_ids
+            ]
+
+            new_lr = initial_lr * unfreeze_lr_factor
             for param_group in optimizer.param_groups:
-                param_group["lr"] *= unfreeze_lr_factor
+                param_group["lr"] = new_lr
+
+            if newly_unfrozen:
+                optimizer.add_param_group({
+                    "params": newly_unfrozen,
+                    "lr": new_lr,
+                    "weight_decay": base_weight_decay
+                })
+                # Keep ReduceLROnPlateau.min_lrs aligned with newly added param_group
+                if scheduler is not None and hasattr(scheduler, "min_lrs"):
+                    default_min_lr = scheduler.min_lrs[0] if scheduler.min_lrs else 0.0
+                    while len(scheduler.min_lrs) < len(optimizer.param_groups):
+                        scheduler.min_lrs.append(default_min_lr)
+
+            # Reset scheduler plateau counter & early stopping counter so unfrozen layers can adapt
+            if scheduler is not None:
+                if hasattr(scheduler, "num_bad_epochs"):
+                    scheduler.num_bad_epochs = 0
+                if hasattr(scheduler, "cooldown_counter"):
+                    scheduler.cooldown_counter = 0
+                if hasattr(scheduler, "best"):
+                    scheduler.best = float("inf")
+            early_counter = 0
+            unfrozen_at_epoch = epoch + 1
+
             if verbose:
-                print(f"[Epoch {epoch + 1}] Layers unfrozen and LR adjusted by factor {unfreeze_lr_factor}.")
+                print(
+                    f"[Epoch {epoch + 1}] Unfroze {len(newly_unfrozen)} parameter tensors; "
+                    f"LR set to {new_lr:.6g} (factor {unfreeze_lr_factor})."
+                )
 
         # --- Training Step ---
         model.train()
         running_train_loss = 0.0
+        layer_norms = {}
 
         for inputs, targets in train_loader:
             inputs = inputs.to(device)
@@ -111,14 +155,17 @@ def train_regression_model(model, train_loader, val_loader, criterion, optimizer
         # Early stopping logic (Bug 1 fix: always deepcopy state_dict)
         if epoch_val_loss < best_val_loss:
             best_val_loss = epoch_val_loss
+            best_epoch = epoch + 1
             early_counter = 0
             best_model_state = copy.deepcopy(model.state_dict())
         else:
-            early_counter += 1
-            if early_counter >= patience:
-                if verbose:
-                    print(f"Early stopping triggered at epoch {epoch + 1}. Best Val Loss: {best_val_loss:.6f}")
-                break
+            # Never trigger early stopping before gradual unfreezing occurs
+            if not (gradual_unfreeze and epoch < unfreeze_epoch):
+                early_counter += 1
+                if early_counter >= patience:
+                    if verbose:
+                        print(f"Early stopping triggered at epoch {epoch + 1}. Best Val Loss: {best_val_loss:.6f} (epoch {best_epoch})")
+                    break
 
     # Restore best checkpoint weights (even if loop exhausted num_epochs)
     model.load_state_dict(best_model_state)
@@ -127,8 +174,10 @@ def train_regression_model(model, train_loader, val_loader, criterion, optimizer
         "train_loss": train_losses,
         "val_loss": val_losses,
         "val_r2": val_r2_history,
-        "best_val_loss": best_val_loss,
-        "epochs_run": len(train_losses)
+        "best_val_loss": float(best_val_loss),
+        "best_epoch": int(best_epoch),
+        "epochs_run": len(train_losses),
+        "unfrozen_at_epoch": unfrozen_at_epoch
     }
 
     return model, history, grad_logs

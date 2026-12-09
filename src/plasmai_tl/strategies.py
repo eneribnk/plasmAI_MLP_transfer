@@ -21,20 +21,68 @@ STRATEGIES = {
         "description": "Initialize compatible layers from source, train all layers with reduced learning rate."
     },
     "S2": {
-        "name": "Feature Extraction",
+        "name": "Feature Extraction (All Hidden Frozen - Legacy)",
         "use_pretrained": True,
         "freeze_layers": [0, 1, 2],
         "gradual_unfreeze": False,
         "lr_multiplier": 1.0,
-        "description": "Freeze all hidden layers; train only the output head."
+        "description": "Legacy: freeze all hidden layers; train only the output head."
+    },
+    "S2_last": {
+        "name": "Freeze Last Hidden Layer",
+        "use_pretrained": True,
+        "freeze_layers": [2],
+        "gradual_unfreeze": False,
+        "lr_multiplier": 0.1,
+        "description": "Freeze last hidden layer (layer 2); fine-tune layers 0, 1 and output head."
+    },
+    "S2_first": {
+        "name": "Freeze First Hidden Layer",
+        "use_pretrained": True,
+        "freeze_layers": [0],
+        "gradual_unfreeze": False,
+        "lr_multiplier": 0.1,
+        "description": "Freeze first hidden layer (layer 0); fine-tune layers 1, 2 and output head."
+    },
+    "S2_mid": {
+        "name": "Freeze Middle Hidden Layer",
+        "use_pretrained": True,
+        "freeze_layers": [1],
+        "gradual_unfreeze": False,
+        "lr_multiplier": 0.1,
+        "description": "Freeze middle hidden layer (layer 1); fine-tune layers 0, 2 and output head."
     },
     "S3": {
-        "name": "Gradual Unfreezing",
+        "name": "Gradual Unfreezing (All Hidden - Legacy)",
         "use_pretrained": True,
         "freeze_layers": [0, 1, 2],
         "gradual_unfreeze": True,
         "lr_multiplier": 1.0,
-        "description": "Begin with frozen hidden layers, unfreeze after unfreeze_epoch and halve lr."
+        "description": "Legacy: begin with all hidden layers frozen, unfreeze after unfreeze_epoch and halve lr."
+    },
+    "S3_last": {
+        "name": "Gradual Unfreezing (Last Hidden)",
+        "use_pretrained": True,
+        "freeze_layers": [2],
+        "gradual_unfreeze": True,
+        "lr_multiplier": 0.1,
+        "description": "Freeze last hidden layer (layer 2), then unfreeze it at unfreeze_epoch and halve lr."
+    },
+    "S3_first": {
+        "name": "Gradual Unfreezing (First Hidden)",
+        "use_pretrained": True,
+        "freeze_layers": [0],
+        "gradual_unfreeze": True,
+        "lr_multiplier": 0.1,
+        "description": "Freeze first hidden layer (layer 0), then unfreeze it at unfreeze_epoch and halve lr."
+    },
+    "S3_mid": {
+        "name": "Gradual Unfreezing (Middle Hidden)",
+        "use_pretrained": True,
+        "freeze_layers": [1],
+        "gradual_unfreeze": True,
+        "lr_multiplier": 0.1,
+        "description": "Freeze middle hidden layer (layer 1), then unfreeze it at unfreeze_epoch and halve lr."
     },
     "S4": {
         "name": "Geometry Layer",
@@ -64,14 +112,18 @@ def build_model_for_strategy(strategy_id, input_size, output_size, h1=20, num_la
         model = CombinedModel(h1=h1, num_layers=num_layers, pretrained_models=pretrained_models)
         return model, strat
 
-    # S0 .. S3 use the standard MLP
+    # Standard MLP strategies (S0, S1, S2*, S3*)
     initial_freeze = strat["freeze_layers"] if strat["use_pretrained"] else []
     model = Model(input_size=input_size, output_size=output_size, h1=h1,
                   num_layers=num_layers, freeze_layers=initial_freeze,
                   output_activation=output_activation)
 
     if strat["use_pretrained"] and pretrained_source_path:
-        state_dict = torch.load(pretrained_source_path, map_location=device, weights_only=True)
+        try:
+            loaded = torch.load(pretrained_source_path, map_location=device, weights_only=True)
+        except Exception:
+            loaded = torch.load(pretrained_source_path, map_location=device, weights_only=False)
+        state_dict = loaded["model_state_dict"] if isinstance(loaded, dict) and "model_state_dict" in loaded else loaded
         load_source_weights(model, state_dict, source_input_cols, target_input_cols)
         # Re-apply freezing after loading state dict
         if initial_freeze:

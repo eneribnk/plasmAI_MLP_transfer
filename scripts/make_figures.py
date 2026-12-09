@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sys
 import glob
 import pandas as pd
@@ -35,13 +35,49 @@ CURVE_STYLES = {
         "color": "#0284c7",       # Sky Blue
         "linestyle": "--",
         "marker": "^",
-        "label": "S2: Frozen (Ar → {tgt})"
+        "label": "S2: Frozen All (Ar → {tgt})"
+    },
+    ("S2_last", "Ar"): {
+        "color": "#1d4ed8",       # Deep Blue
+        "linestyle": "--",
+        "marker": "^",
+        "label": "S2_last: Freeze Last (Ar → {tgt})"
+    },
+    ("S2_first", "Ar"): {
+        "color": "#0ea5e9",       # Bright Sky
+        "linestyle": "-.",
+        "marker": "v",
+        "label": "S2_first: Freeze First (Ar → {tgt})"
+    },
+    ("S2_mid", "Ar"): {
+        "color": "#06b6d4",       # Cyan
+        "linestyle": ":",
+        "marker": "<",
+        "label": "S2_mid: Freeze Mid (Ar → {tgt})"
     },
     ("S3", "Ar"): {
         "color": "#0d9488",       # Dark Teal
         "linestyle": ":",
         "marker": "D",
-        "label": "S3: Gradual Unfreeze (Ar → {tgt})"
+        "label": "S3: Gradual Unfreeze All (Ar → {tgt})"
+    },
+    ("S3_last", "Ar"): {
+        "color": "#0f766e",       # Deep Teal
+        "linestyle": "-",
+        "marker": "D",
+        "label": "S3_last: GU Last (Ar → {tgt})"
+    },
+    ("S3_first", "Ar"): {
+        "color": "#14b8a6",       # Teal
+        "linestyle": "-.",
+        "marker": "P",
+        "label": "S3_first: GU First (Ar → {tgt})"
+    },
+    ("S3_mid", "Ar"): {
+        "color": "#2dd4bf",       # Light Teal
+        "linestyle": "--",
+        "marker": "X",
+        "label": "S3_mid: GU Mid (Ar → {tgt})"
     },
     # Transfer from O2
     ("S1", "O2"): {
@@ -54,13 +90,49 @@ CURVE_STYLES = {
         "color": "#ea580c",       # Vivid Orange
         "linestyle": "--",
         "marker": "v",
-        "label": "S2: Frozen (O2 → {tgt})"
+        "label": "S2: Frozen All (O2 → {tgt})"
+    },
+    ("S2_last", "O2"): {
+        "color": "#b91c1c",       # Dark Red
+        "linestyle": "--",
+        "marker": "^",
+        "label": "S2_last: Freeze Last (O2 → {tgt})"
+    },
+    ("S2_first", "O2"): {
+        "color": "#f97316",       # Orange
+        "linestyle": "-.",
+        "marker": "v",
+        "label": "S2_first: Freeze First (O2 → {tgt})"
+    },
+    ("S2_mid", "O2"): {
+        "color": "#f59e0b",       # Amber
+        "linestyle": ":",
+        "marker": "<",
+        "label": "S2_mid: Freeze Mid (O2 → {tgt})"
     },
     ("S3", "O2"): {
         "color": "#b45309",       # Warm Amber
         "linestyle": ":",
         "marker": "p",
-        "label": "S3: Gradual Unfreeze (O2 → {tgt})"
+        "label": "S3: Gradual Unfreeze All (O2 → {tgt})"
+    },
+    ("S3_last", "O2"): {
+        "color": "#9a3412",       # Deep Rust
+        "linestyle": "-",
+        "marker": "D",
+        "label": "S3_last: GU Last (O2 → {tgt})"
+    },
+    ("S3_first", "O2"): {
+        "color": "#c2410c",       # Burnt Orange
+        "linestyle": "-.",
+        "marker": "P",
+        "label": "S3_first: GU First (O2 → {tgt})"
+    },
+    ("S3_mid", "O2"): {
+        "color": "#d97706",       # Golden Amber
+        "linestyle": "--",
+        "marker": "X",
+        "label": "S3_mid: GU Mid (O2 → {tgt})"
     },
     # Transfer from C4F8
     ("S1", "C4F8"): {
@@ -73,13 +145,49 @@ CURVE_STYLES = {
         "color": "#9333ea",
         "linestyle": "--",
         "marker": "^",
-        "label": "S2: Frozen (C4F8 → {tgt})"
+        "label": "S2: Frozen All (C4F8 → {tgt})"
+    },
+    ("S2_last", "C4F8"): {
+        "color": "#6d28d9",
+        "linestyle": "--",
+        "marker": "^",
+        "label": "S2_last: Freeze Last (C4F8 → {tgt})"
+    },
+    ("S2_first", "C4F8"): {
+        "color": "#a855f7",
+        "linestyle": "-.",
+        "marker": "v",
+        "label": "S2_first: Freeze First (C4F8 → {tgt})"
+    },
+    ("S2_mid", "C4F8"): {
+        "color": "#c084fc",
+        "linestyle": ":",
+        "marker": "<",
+        "label": "S2_mid: Freeze Mid (C4F8 → {tgt})"
     },
     ("S3", "C4F8"): {
         "color": "#c026d3",
         "linestyle": ":",
         "marker": "D",
-        "label": "S3: Gradual Unfreeze (C4F8 → {tgt})"
+        "label": "S3: Gradual Unfreeze All (C4F8 → {tgt})"
+    },
+    ("S3_last", "C4F8"): {
+        "color": "#86198f",
+        "linestyle": "-",
+        "marker": "D",
+        "label": "S3_last: GU Last (C4F8 → {tgt})"
+    },
+    ("S3_first", "C4F8"): {
+        "color": "#a21caf",
+        "linestyle": "-.",
+        "marker": "P",
+        "label": "S3_first: GU First (C4F8 → {tgt})"
+    },
+    ("S3_mid", "C4F8"): {
+        "color": "#e879f9",
+        "linestyle": "--",
+        "marker": "X",
+        "label": "S3_mid: GU Mid (C4F8 → {tgt})"
     }
 }
 

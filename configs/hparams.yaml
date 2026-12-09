@@ -14,7 +14,7 @@ training:
   l1_lambda: 0.0001
   lambda_smooth: 1.15  # Spatially-Aware Smoothness penalty applied across all 3 chemistries
   tau_smooth: 0.0      # Curvature tolerance threshold
-  unfreeze_epoch: 100
+  unfreeze_epoch: 40
   unfreeze_lr_factor: 0.5
   val_ratio: 0.20
   fixed_test_ratio: 0.15

@@ -1,4 +1,4 @@
-﻿import os
+import os
 import sys
 import pandas as pd
 import numpy as np
@@ -24,7 +24,13 @@ def main():
     elif "n_target" in df.columns:
         group_cols.append("n_target")
 
-    metrics = ["mean_r2", "overall_r2", "mape", "rmse"]
+    metrics = ["mean_r2", "overall_r2", "mape", "rmse", "epochs_run"]
+    if "best_epoch" in df.columns:
+        df["best_epoch"] = pd.to_numeric(df["best_epoch"], errors="coerce")
+        metrics.append("best_epoch")
+
+    for col in metrics:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
 
     summary_dir = os.path.join(PROJECT_ROOT, "results", "summary")
     os.makedirs(summary_dir, exist_ok=True)
@@ -50,8 +56,8 @@ def main():
         grouped_p1.to_csv(out_phase1, sep="\t")
         print(f"  - Phase 1 Scratch Learning Curves summary saved to: {out_phase1}")
 
-    # 4. Phase 2 Transfer Summary (Transfer strategies S1, S2, S3 across budgets)
-    phase2_df = df[df["strategy"].isin(["S1", "S2", "S3", "S4"])]
+    # 4. Phase 2 Transfer Summary (All transfer strategies: S1, S2*, S3*, S4 across budgets)
+    phase2_df = df[df["strategy"] != "S0"]
     if len(phase2_df) > 0:
         grouped_p2 = phase2_df.groupby(group_cols, dropna=False)[metrics].agg(["mean", "std"]).fillna(0.0)
         out_phase2 = os.path.join(summary_dir, "phase2_transfer_summary.csv")
